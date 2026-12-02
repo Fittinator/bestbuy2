@@ -16,13 +16,24 @@ class Store:
         """Remove a product from the store."""
         self.products.remove(product)
 
+    def __contains__(self, product):
+        return product in self.products
+
+    def __add__(self, other):
+        if not isinstance(other, Store):
+            return NotImplemented
+        combined = Store(self.products)
+        for product in other.products:
+            combined.add_product(product)
+        return combined
+
     def get_total_quantity(self):
         """Return the total stock, including inactive products."""
-        return sum(product.get_quantity() for product in self.products)
+        return sum(product.quantity for product in self.products)
 
     def get_all_products(self):
         """Return a new list containing only active products."""
-        return [product for product in self.products if product.is_active()]
+        return [product for product in self.products if product.active]
 
     def order(self, shopping_list):
         """Validate the whole order before buying any stock."""
@@ -57,7 +68,9 @@ class Store:
 def main():
     """Run the store example from the assignment."""
     mac = products.Product("MacBook Air M2", price=1450, quantity=100)
-    bose = products.Product("Bose QuietComfort Earbuds", price=250, quantity=500)
+    bose = products.Product(
+        "Bose QuietComfort Earbuds", price=250, quantity=500
+    )
     pixel = products.Product("Google Pixel 7", price=500, quantity=250)
     best_buy = Store([mac, bose, pixel])
     available_products = best_buy.get_all_products()

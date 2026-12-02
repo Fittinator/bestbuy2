@@ -2,12 +2,35 @@ import math
 
 import promotions
 
+
 class Product:
     """A product with a price, stock quantity and availability flag."""
 
     def __init__(self, name, price, quantity):
+        self.name = name
+        self.price = price
+        self.quantity = quantity
+        self.active = True
+        self.promotion = None
+
+    @property
+    def name(self):
+        """Return the display name."""
+        return self._name
+
+    @name.setter
+    def name(self, name):
         if not isinstance(name, str) or not name.strip():
             raise ValueError("Product name must not be empty.")
+        self._name = name
+
+    @property
+    def price(self):
+        """Return the unit price before promotions."""
+        return self._price
+
+    @price.setter
+    def price(self, price):
         if (
             isinstance(price, bool)
             or not isinstance(price, (int, float))
@@ -15,17 +38,48 @@ class Product:
             or price < 0
         ):
             raise ValueError("Price must be a finite, non-negative number.")
+        self._price = float(price)
+
+    @property
+    def quantity(self):
+        """Return the remaining stock."""
+        return self._quantity
+
+    @quantity.setter
+    def quantity(self, quantity):
         if (
             not isinstance(quantity, int)
             or isinstance(quantity, bool)
             or quantity < 0
         ):
             raise ValueError("Quantity must be a non-negative integer.")
-        self.name = name
-        self.price = float(price)
-        self.quantity = quantity
-        self.active = True
-        self.promotion = None
+        self._quantity = quantity
+        if quantity == 0:
+            self.deactivate()
+
+    @property
+    def active(self):
+        """Return whether the product is offered for sale."""
+        return self._active
+
+    @active.setter
+    def active(self, active):
+        if not isinstance(active, bool):
+            raise ValueError("Active must be a boolean.")
+        self._active = active
+
+    @property
+    def promotion(self):
+        """Return the optional pricing strategy."""
+        return self._promotion
+
+    @promotion.setter
+    def promotion(self, promotion):
+        if promotion is not None and not isinstance(
+            promotion, promotions.Promotion
+        ):
+            raise ValueError("Expected a Promotion or None.")
+        self._promotion = promotion
 
     def get_promotion(self):
         """Return the current pricing strategy, if any."""
@@ -33,10 +87,6 @@ class Product:
 
     def set_promotion(self, promotion):
         """Attach one promotion, or remove it by passing None."""
-        if promotion is not None and not isinstance(
-            promotion, promotions.Promotion
-        ):
-            raise ValueError("Expected a Promotion or None.")
         self.promotion = promotion
 
     def _promotion_text(self):
@@ -51,15 +101,7 @@ class Product:
 
     def set_quantity(self, quantity):
         """Update stock and deactivate a product that runs out."""
-        if (
-            not isinstance(quantity, int)
-            or isinstance(quantity, bool)
-            or quantity < 0
-        ):
-            raise ValueError("Quantity must be a non-negative integer.")
         self.quantity = quantity
-        if quantity == 0:
-            self.deactivate()
 
     def is_active(self):
         """Return whether the product is available for sale."""
@@ -74,14 +116,27 @@ class Product:
         self.active = False
 
     def show(self):
-        """Print the product's name, price and stock."""
-        print(
-            f"{self.name}, Price: {self.price:g}, "
+        """Print the product, retaining the original interface."""
+        print(self)
+
+    def __str__(self):
+        return (
+            f"{self.name}, Price: ${self.price:g}, "
             f"Quantity: {self.quantity}{self._promotion_text()}"
         )
 
+    def __lt__(self, other):
+        if not isinstance(other, Product):
+            return NotImplemented
+        return self.price < other.price
+
+    def __gt__(self, other):
+        if not isinstance(other, Product):
+            return NotImplemented
+        return self.price > other.price
+
     def validate_purchase(self, quantity):
-        """Reject invalid quantities or unavailable products before ordering."""
+        """Validate quantities and availability before ordering."""
         if (
             not isinstance(quantity, int)
             or isinstance(quantity, bool)
@@ -116,14 +171,17 @@ class NonStockedProduct(Product):
     def _check_stock(self, quantity):
         """Digital products have no stock limit."""
 
-    def set_quantity(self, quantity):
-        """Keep the stored quantity at zero without deactivating the product."""
-        self.quantity = 0
+    @Product.quantity.setter
+    def quantity(self, quantity):
+        """Keep stock at zero without deactivating digital products."""
+        if not isinstance(quantity, int) or isinstance(quantity, bool):
+            raise ValueError("Quantity must be an integer.")
+        self._quantity = 0
 
-    def show(self):
+    def __str__(self):
         """Display unlimited availability."""
-        print(
-            f"{self.name}, Price: {self.price:g}, Unlimited quantity"
+        return (
+            f"{self.name}, Price: ${self.price:g}, Unlimited quantity"
             f"{self._promotion_text()}"
         )
 
@@ -148,13 +206,9 @@ class LimitedProduct(Product):
                 f"At most {self.maximum} of {self.name} allowed per order."
             )
 
-    def show(self):
+    def __str__(self):
         """Display stock and the order limit."""
-        print(
-            f"{self.name}, Price: {self.price:g}, "
-            f"Quantity: {self.quantity}, Maximum per order: {self.maximum}"
-            f"{self._promotion_text()}"
-        )
+        return f"{super().__str__()}, Maximum per order: {self.maximum}"
 
 
 def main():

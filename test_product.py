@@ -133,3 +133,53 @@ def test_abstract_and_invalid_promotions():
             promotions.PercentDiscount("Invalid", percent)
     with pytest.raises(ValueError):
         Product("Item", 100, 10).set_promotion("Invalid")
+
+
+def test_properties_validate_updates():
+    """Direct assignment retains the same validation as the old setters."""
+    product = Product("Item", 100, 10)
+    with pytest.raises(ValueError):
+        product.price = -100
+    with pytest.raises(ValueError):
+        product.name = ""
+    with pytest.raises(ValueError):
+        product.quantity = -1
+    assert product.price == 100
+    product.quantity = 0
+    assert not product.active
+    digital = NonStockedProduct("License", 125)
+    digital.quantity = 100
+    assert digital.quantity == 0
+    assert digital.active
+
+
+def test_product_comparisons_and_strings():
+    """Products compare by price and display their product-specific details."""
+    expensive = Product("MacBook", 1450, 100)
+    cheap = Product("Earbuds", 250, 500)
+    assert expensive > cheap
+    assert cheap < expensive
+    assert not cheap > expensive
+    assert "MacBook" in str(expensive)
+    assert "Unlimited" in str(NonStockedProduct("License", 125))
+    assert "Maximum per order: 1" in str(
+        LimitedProduct("Shipping", 10, 250, 1)
+    )
+    expensive.promotion = promotions.SecondHalfPrice("Half")
+    assert "Half" in str(expensive)
+    with pytest.raises(TypeError):
+        expensive > 1
+
+
+def test_store_membership_and_addition():
+    """Combining stores creates a new container without duplicate products."""
+    first = Product("First", 100, 10)
+    second = Product("Second", 50, 20)
+    left = Store([first])
+    right = Store([first, second])
+    combined = left + right
+    assert first in left
+    assert second not in left
+    assert combined is not left and combined is not right
+    assert combined.get_total_quantity() == 30
+    assert len(left.get_all_products()) == 1

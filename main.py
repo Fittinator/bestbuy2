@@ -8,7 +8,7 @@ def list_products(available_products):
     print("------")
     for number, product in enumerate(available_products, start=1):
         print(f"{number}. ", end="")
-        product.show()
+        print(product)
     if not available_products:
         print("No active products available.")
     print("------")
