@@ -2,7 +2,8 @@
 
 import pytest
 
-from products import Product
+from products import LimitedProduct, NonStockedProduct, Product
+from store import Store
 
 
 def test_create_product():
@@ -52,3 +53,34 @@ def test_excess_purchase_keeps_stock():
     with pytest.raises(ValueError):
         product.buy(6)
     assert product.get_quantity() == 5
+
+
+def test_nonstocked_purchase_never_depletes():
+    """Digital items remain available and their stored quantity stays zero."""
+    product = NonStockedProduct("License", 125)
+    assert product.buy(100) == 12500.0
+    assert product.get_quantity() == 0
+    assert product.is_active()
+    product.set_quantity(25)
+    assert product.get_quantity() == 0
+    assert Store([product]).order([(product, 2)]) == 250.0
+
+
+def test_limited_product_rejects_excess_quantity():
+    """The per-order limit is independent of available stock."""
+    product = LimitedProduct("Shipping", 10, 250, maximum=1)
+    with pytest.raises(ValueError):
+        product.buy(2)
+    assert product.buy(1) == 10.0
+    assert product.get_quantity() == 249
+
+
+def test_order_checks_repeated_limited_products_before_buying():
+    """Splitting lines cannot bypass a limit or cause partial purchases."""
+    item = Product("Item", 100, 5)
+    shipping = LimitedProduct("Shipping", 10, 250, maximum=1)
+    shop = Store([item, shipping])
+    with pytest.raises(ValueError):
+        shop.order([(item, 1), (shipping, 1), (shipping, 1)])
+    assert item.get_quantity() == 5
+    assert shipping.get_quantity() == 250

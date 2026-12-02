@@ -43,8 +43,7 @@ class Store:
             quantities[product] = quantities.get(product, 0) + quantity
 
         for product, quantity in quantities.items():
-            if quantity > product.get_quantity():
-                raise ValueError(f"Not enough stock for {product.name}.")
+            product.validate_purchase(quantity)
 
         return sum(
             (
