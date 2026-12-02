@@ -2,6 +2,7 @@
 
 import pytest
 
+import promotions
 from products import LimitedProduct, NonStockedProduct, Product
 from store import Store
 
@@ -84,3 +85,51 @@ def test_order_checks_repeated_limited_products_before_buying():
         shop.order([(item, 1), (shipping, 1), (shipping, 1)])
     assert item.get_quantity() == 5
     assert shipping.get_quantity() == 250
+
+
+@pytest.mark.parametrize("promotion, quantity, total", [
+    (promotions.SecondHalfPrice("Half"), 1, 100),
+    (promotions.SecondHalfPrice("Half"), 2, 150),
+    (promotions.SecondHalfPrice("Half"), 5, 400),
+    (promotions.ThirdOneFree("Free"), 2, 200),
+    (promotions.ThirdOneFree("Free"), 3, 200),
+    (promotions.ThirdOneFree("Free"), 7, 500),
+    (promotions.PercentDiscount("Discount", 30), 2, 140),
+])
+def test_promotion_prices(promotion, quantity, total):
+    """Discounts handle both complete bundles and remaining items."""
+    product = Product("Item", 100, 10)
+    product.set_promotion(promotion)
+    assert product.buy(quantity) == pytest.approx(total)
+    assert product.get_quantity() == 10 - quantity
+
+
+def test_promotion_can_be_removed_and_shared():
+    """A promotion is reusable and removable without changing base prices."""
+    promotion = promotions.PercentDiscount("Discount", 30)
+    first = Product("Item", 100, 10)
+    second = NonStockedProduct("License", 100)
+    for product in (first, second):
+        product.set_promotion(promotion)
+        assert product.get_promotion() is promotion
+        assert product.buy(1) == pytest.approx(70)
+        product.set_promotion(None)
+        assert product.buy(1) == 100
+
+
+def test_promotion_applies_to_aggregated_order_lines():
+    """Two lines for the same product form one promotion bundle."""
+    product = Product("Item", 100, 10)
+    product.set_promotion(promotions.SecondHalfPrice("Half"))
+    assert Store([product]).order([(product, 1), (product, 1)]) == 150
+
+
+def test_abstract_and_invalid_promotions():
+    """Reject unnamed strategies, invalid rates and non-promotions."""
+    with pytest.raises(TypeError):
+        promotions.Promotion("Abstract")
+    for percent in (-1, 101, float("nan"), True):
+        with pytest.raises(ValueError):
+            promotions.PercentDiscount("Invalid", percent)
+    with pytest.raises(ValueError):
+        Product("Item", 100, 10).set_promotion("Invalid")

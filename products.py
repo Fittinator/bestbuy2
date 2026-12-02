@@ -1,5 +1,6 @@
 import math
 
+import promotions
 
 class Product:
     """A product with a price, stock quantity and availability flag."""
@@ -24,6 +25,25 @@ class Product:
         self.price = float(price)
         self.quantity = quantity
         self.active = True
+        self.promotion = None
+
+    def get_promotion(self):
+        """Return the current pricing strategy, if any."""
+        return self.promotion
+
+    def set_promotion(self, promotion):
+        """Attach one promotion, or remove it by passing None."""
+        if promotion is not None and not isinstance(
+            promotion, promotions.Promotion
+        ):
+            raise ValueError("Expected a Promotion or None.")
+        self.promotion = promotion
+
+    def _promotion_text(self):
+        """Describe the current promotion for product displays."""
+        if self.promotion is None:
+            return ""
+        return f", Promotion: {self.promotion.name}"
 
     def get_quantity(self):
         """Return the number of items in stock."""
@@ -57,7 +77,7 @@ class Product:
         """Print the product's name, price and stock."""
         print(
             f"{self.name}, Price: {self.price:g}, "
-            f"Quantity: {self.quantity}"
+            f"Quantity: {self.quantity}{self._promotion_text()}"
         )
 
     def validate_purchase(self, quantity):
@@ -81,6 +101,8 @@ class Product:
         """Buy stock and return its price, rejecting invalid purchases."""
         self.validate_purchase(quantity)
         total_price = self.price * quantity
+        if self.promotion is not None:
+            total_price = self.promotion.apply_promotion(self, quantity)
         self.set_quantity(self.quantity - quantity)
         return total_price
 
@@ -100,7 +122,10 @@ class NonStockedProduct(Product):
 
     def show(self):
         """Display unlimited availability."""
-        print(f"{self.name}, Price: {self.price:g}, Unlimited quantity")
+        print(
+            f"{self.name}, Price: {self.price:g}, Unlimited quantity"
+            f"{self._promotion_text()}"
+        )
 
 
 class LimitedProduct(Product):
@@ -128,6 +153,7 @@ class LimitedProduct(Product):
         print(
             f"{self.name}, Price: {self.price:g}, "
             f"Quantity: {self.quantity}, Maximum per order: {self.maximum}"
+            f"{self._promotion_text()}"
         )
 
 
